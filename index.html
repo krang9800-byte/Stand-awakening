@@ -1,136 +1,81 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Stand Awakening — WebXR</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stand Awakening: Rift Legends</title>
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d1d;color:#fff;font-family:system-ui,Arial}
-#view{position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;z-index:3;padding:12px 14px;background:#101a35dd;border:1px solid #6ee7f9;border-radius:12px;max-width:min(90vw,390px);pointer-events:none}
-#hud strong{color:#67e8f9;letter-spacing:.08em}
-#status{font-size:13px;color:#cbd5e1;margin-top:5px}
-#start{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,440px);padding:22px;background:#101a35f5;border:1px solid #67e8f9;border-radius:18px;text-align:center;box-shadow:0 12px 50px #0009}
-#start h1{margin:0 0 8px;font-size:27px}
-#start p{color:#dbeafe;line-height:1.45}
-button{background:#67e8f9;color:#07111f;border:0;border-radius:12px;padding:14px 20px;font-size:16px;font-weight:800;cursor:pointer}
-#note{font-size:12px;color:#a5b4fc}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:3;background:#101a35dd;border-radius:12px;padding:10px 14px;font-size:14px;text-align:center;max-width:90vw}
-</style>
-</head>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050816;color:#f3fbff;font-family:system-ui,Arial,sans-serif}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2}.top{display:flex;justify-content:space-between;padding:16px 19px;gap:12px}.logo{font-weight:1000;letter-spacing:3px;font-size:clamp(14px,2vw,22px);text-shadow:0 0 15px #38dfff}.small{font-size:10px;letter-spacing:2px;color:#a6d9ef;margin-top:3px}.stats{text-align:right;font-size:11px;line-height:1.65;color:#d6f5ff}.barwrap{height:8px;background:#18223b;border:1px solid #5ddcff;border-radius:9px;overflow:hidden}.bar{height:100%;width:100%;background:linear-gradient(90deg,#00c8ff,#9dfff8);box-shadow:0 0 12px #00c8ff}.bossbox{position:absolute;top:72px;left:50%;transform:translateX(-50%);width:min(390px,70vw);text-align:center;display:none}.bossname{font-size:11px;letter-spacing:3px;color:#ffb5f7;margin-bottom:5px;text-shadow:0 0 10px #d53cff}.bossbar{height:9px;background:#32172f;border:1px solid #ff70e6;border-radius:9px;overflow:hidden}.bossfill{height:100%;width:100%;background:linear-gradient(90deg,#ff3a9d,#ffbd64)}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:13px;height:13px;border:1px solid #9af7ff;border-radius:50%;box-shadow:0 0 12px #32dfff}.bottom{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(640px,94vw);text-align:center}.meters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.meterlabel{text-align:left;font-size:9px;color:#b7dff0;letter-spacing:1px;margin-bottom:3px}.energybar{height:6px;background:#172039;border-radius:8px;overflow:hidden}.energyfill{height:100%;width:100%;background:linear-gradient(90deg,#9b4dff,#50cfff)}.moves{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}.move{font-size:10px;background:#0b1734dd;border:1px solid #3dcfff;border-radius:7px;padding:6px 9px;color:#e4faff}.message{font-size:12px;margin-top:7px;text-shadow:0 0 9px #2bdfff;min-height:18px}
+#overlay{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at center,#182954ee,#040713f5);padding:14px}#panel{width:min(650px,95vw);max-height:94vh;overflow:auto;padding:24px;border:1px solid #51dfff;border-radius:18px;background:#09132df2;box-shadow:0 0 55px #087da8;text-align:center}h1{font-size:clamp(25px,5vw,42px);letter-spacing:3px;margin:0;text-shadow:0 0 18px #25dfff}.intro{color:#b9d8eb;font-size:13px;line-height:1.5}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}.card{border:1px solid #3e658c;background:#111e3b;border-radius:12px;padding:12px 8px;cursor:pointer;pointer-events:auto}.card.selected{border-color:#70f3ff;box-shadow:0 0 18px #19bde8;background:#123354}.sigil{font-size:29px}.card b{display:block;font-size:13px;margin:5px}.card small{font-size:10px;color:#b4d6eb;line-height:1.35}.btn{pointer-events:auto;border:0;border-radius:9px;padding:12px 22px;font-weight:900;background:linear-gradient(110deg,#10c9e9,#8870ff);color:#071126;cursor:pointer}.hint{font-size:10px;color:#8eacc7;line-height:1.5;margin-top:12px}.hidden{display:none!important}
+@media(max-width:480px){.cards{gap:5px}.card{padding:8px 4px}.card small{font-size:9px}}
+</style></head>
 <body>
-<div id="view"></div>
-<div id="hud"><strong>STAND AWAKENING</strong><div>Opponent stamina: <span id="hp">100</span>% · Stand: <span id="stand">OFF</span></div><div id="status">Desktop preview mode. Enter VR to use your headset.</div></div>
-<div id="start">
-  <h1>⚡ STAND AWAKENING</h1>
-  <p>First-person anime-inspired arena combat for Meta Quest Browser.<br>Put on your headset, then enter immersive VR.</p>
-  <button id="enter">ENTER VR</button>
-  <p id="note">Requires a WebXR-compatible browser and an HTTPS-hosted copy of this page. If VR is unavailable, you can still explore in desktop mode.</p>
+<div id="hud">
+ <div class="top"><div><div class="logo">STAND AWAKENING</div><div class="small">RIFT LEGENDS // WEBXR</div></div><div class="stats">STAND: <b id="standname">NONE</b><br>ENERGY: <b id="energytext">100</b>%<br>WAVE: <b id="wave">1</b></div></div>
+ <div class="bossbox" id="bossbox"><div class="bossname" id="bossname">RIFT WARDEN</div><div class="bossbar"><div class="bossfill" id="bossfill"></div></div></div>
+ <div id="cross"></div>
+ <div class="bottom"><div class="meters"><div><div class="meterlabel">PLAYER VITALITY</div><div class="barwrap"><div class="bar" id="playerfill"></div></div></div><div><div class="meterlabel">STAND ENERGY</div><div class="energybar"><div class="energyfill" id="energyfill"></div></div></div></div><div class="moves" id="moves"><span class="move">Q / X SUMMON</span><span class="move">E / TRIGGER ABILITY</span><span class="move">R / GRIP ULTIMATE</span><span class="move">SHIFT DASH</span></div><div class="message" id="message">Choose your Stand to begin.</div></div>
 </div>
-<div id="toast">Desktop: click and drag to look · WASD to move · E summon · Q special · click to strike</div>
+<div id="overlay"><div id="panel">
+ <h1>RIFT LEGENDS</h1><p class="intro">Choose your guardian. Each Stand has a different combat style, special ability, and ultimate move. Defeat the Rift Warden when it appears.</p>
+ <div class="cards" id="cards">
+  <div class="card selected" data-stand="volt"><div class="sigil">⚡</div><b>VOLT KNIGHT</b><small>Fast striker<br>Ability: Thunder Rush<br>Ultimate: Storm Break</small></div>
+  <div class="card" data-stand="astral"><div class="sigil">✦</div><b>ASTRAL MONARCH</b><small>Energy caster<br>Ability: Star Lance<br>Ultimate: Nova Field</small></div>
+  <div class="card" data-stand="titan"><div class="sigil">◆</div><b>IRON TITAN</b><small>Heavy guardian<br>Ability: Titan Slam<br>Ultimate: Aegis Wave</small></div>
+ </div>
+ <button class="btn" id="start">AWAKEN STAND</button>
+ <p class="hint">Desktop: WASD move · mouse look · click strike · Q summon · E ability · R ultimate · Shift dash.<br>Quest VR: open this HTTPS page in Meta Quest Browser, press AWAKEN, then use Enter VR. Left stick move · right stick turn · X/A summon · trigger ability · grip ultimate.</p>
+</div></div>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-
-const mount=document.getElementById('view');
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x080d1d);
-scene.fog=new THREE.Fog(0x080d1d,14,34);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,100);
-camera.position.set(0,1.65,4.5);
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
-renderer.xr.enabled=true;
-renderer.shadowMap.enabled=true;
-mount.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0x9dbdff,0x25123d,2));
-const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,8,5);key.castShadow=true;scene.add(key);
-const cyan=new THREE.PointLight(0x22d3ee,35,14);cyan.position.set(0,3,-4);scene.add(cyan);
-const magenta=new THREE.PointLight(0xc026d3,25,12);magenta.position.set(-5,2,-3);scene.add(magenta);
-
-const floor=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.25,64),new THREE.MeshStandardMaterial({color:0x202448,metalness:.35,roughness:.7}));
-floor.position.y=-.15;floor.receiveShadow=true;scene.add(floor);
-const grid=new THREE.GridHelper(18,36,0x67e8f9,0x454477);grid.position.y=-.015;scene.add(grid);
-function pillar(x,z,color){const m=new THREE.Mesh(new THREE.CylinderGeometry(.28,.4,4,8),new THREE.MeshStandardMaterial({color,metalness:.5,roughness:.35,emissive:color,emissiveIntensity:.12}));m.position.set(x,2,z);m.castShadow=true;scene.add(m);}
-for(let i=0;i<8;i++){let a=i*Math.PI/4;pillar(Math.sin(a)*7,Math.cos(a)*7,i%2?0x7137a8:0x087e9c);}
-const ring=new THREE.Mesh(new THREE.TorusGeometry(3.7,.045,8,96),new THREE.MeshBasicMaterial({color:0x67e8f9}));ring.rotation.x=Math.PI/2;ring.position.y=.02;scene.add(ring);
-
-// Stylized opponent dummy
-const enemy=new THREE.Group();enemy.position.set(0,0,-3.1);scene.add(enemy);
-const bodyMat=new THREE.MeshStandardMaterial({color:0x9f1239,metalness:.35,roughness:.4,emissive:0x3b0719});
-const armorMat=new THREE.MeshStandardMaterial({color:0xfda4af,metalness:.5,roughness:.25});
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,5,12),bodyMat);torso.position.y=1.35;torso.castShadow=true;enemy.add(torso);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),armorMat);head.position.y=2.18;enemy.add(head);
-for(const x of [-.58,.58]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.68,4,8),bodyMat);arm.position.set(x,1.45,0);arm.rotation.z=x*.65;enemy.add(arm);const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.7,4,8),bodyMat);leg.position.set(x*.55,.48,0);enemy.add(leg);}
-const eyeMat=new THREE.MeshBasicMaterial({color:0x67e8f9});
-for(const x of [-.11,.11]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),eyeMat);eye.position.set(x,2.2,.25);enemy.add(eye);}
-
-const stand=new THREE.Group();scene.add(stand);stand.visible=false;
-const standMat=new THREE.MeshStandardMaterial({color:0x22d3ee,metalness:.7,roughness:.22,emissive:0x0891b2,emissiveIntensity:.5});
-const standCore=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.72,5,12),standMat);standCore.position.y=0;stand.add(standCore);
-const standHead=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xc4f1ff,metalness:.5,emissive:0x0891b2,emissiveIntensity:.3}));standHead.position.y=.58;stand.add(standHead);
-for(const x of [-.36,.36]){const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.55,4,8),standMat);limb.position.set(x,.08,0);limb.rotation.z=x*.7;stand.add(limb);}
-const aura=new THREE.Mesh(new THREE.TorusGeometry(.65,.035,8,40),new THREE.MeshBasicMaterial({color:0x67e8f9}));aura.position.y=.1;stand.add(aura);
-
-let hp=100, summoned=false, lastHit=0, specialReady=true, desktopYaw=0,desktopPitch=0;
-const hpEl=document.getElementById('hp'),standEl=document.getElementById('stand'),statusEl=document.getElementById('status'),toast=document.getElementById('toast');
-function message(s){toast.textContent=s;toast.style.opacity='1';}
-function setSummoned(v){summoned=v;stand.visible=v;standEl.textContent=v?'ON':'OFF';}
-function damage(amount){if(performance.now()-lastHit<300)return;lastHit=performance.now();hp=Math.max(0,hp-amount);hpEl.textContent=hp;if(hp===0){message('Opponent defeated! Refresh to restart the arena.');}else{message(amount>20?'POWER STRIKE!':'Stand strike!');}}
-function strike(origin,dir,power=15){const target=new THREE.Vector3(0,1.4,-3.1);const to=target.clone().sub(origin);const along=to.dot(dir);const closest=origin.clone().add(dir.clone().multiplyScalar(Math.max(0,along)));if(along>0&&closest.distanceTo(target)<1.35)damage(power);}
-function special(){if(!summoned){message('Summon your Stand first!');return;}if(!specialReady)return;specialReady=false;damage(28);message('⚡ STAR BURST!');setTimeout(()=>specialReady=true,1800);}
-
-// WebXR controllers: grip summons; trigger punches; A/B-style buttons trigger burst.
-const controllers=[];
-for(let i=0;i<2;i++){const ctl=renderer.xr.getController(i);scene.add(ctl);controllers.push(ctl);ctl.addEventListener('selectstart',()=>{const p=new THREE.Vector3();const d=new THREE.Vector3(0,0,-1);ctl.getWorldPosition(p);d.applyQuaternion(ctl.getWorldQuaternion(new THREE.Quaternion()));strike(p,d,18);});ctl.addEventListener('squeezestart',()=>setSummoned(true));ctl.addEventListener('squeezeend',()=>setSummoned(false));}
-const handR=renderer.xr.getHand(0);const handL=renderer.xr.getHand(1);scene.add(handR,handL);
-
-document.getElementById('enter').addEventListener('click',async()=>{
- try{
-  if(!navigator.xr){statusEl.textContent='WebXR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.';message('WebXR unavailable here.');return;}
-  const ok=await navigator.xr.isSessionSupported('immersive-vr');
-  if(!ok){statusEl.textContent='Immersive VR is not supported here. Use Meta Quest Browser and HTTPS hosting.';return;}
-  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-  await renderer.xr.setSession(session);
-  document.getElementById('start').style.display='none';
-  statusEl.textContent='VR active · Hold either grip to summon · Trigger to strike · desktop Q special';
-  session.addEventListener('end',()=>{document.getElementById('start').style.display='block';});
- }catch(e){statusEl.textContent='Could not start VR: '+e.message;console.warn(e);}
-});
-
-const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')setSummoned(!summoned);if(e.key.toLowerCase()==='q')special();if(e.code==='Space')strike(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),18);});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let dragging=false,px=0,py=0;
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;if(!renderer.xr.isPresenting)strike(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),18);});
-addEventListener('pointerup',()=>dragging=false);
-addEventListener('pointermove',e=>{if(!dragging||renderer.xr.isPresenting)return;desktopYaw-=(e.clientX-px)*.004;desktopPitch=Math.max(-1.1,Math.min(1.1,desktopPitch-(e.clientY-py)*.003));px=e.clientX;py=e.clientY;camera.rotation.set(desktopPitch,desktopYaw,0,'YXZ');});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-
-const clock=new THREE.Clock();
-renderer.setAnimationLoop(()=>{
- const dt=Math.min(clock.getDelta(),.05);
- if(!renderer.xr.isPresenting){
-  const forward=new THREE.Vector3(Math.sin(desktopYaw),0,-Math.cos(desktopYaw));
-  const right=new THREE.Vector3(Math.cos(desktopYaw),0,Math.sin(desktopYaw));
-  if(keys.w)camera.position.addScaledVector(forward,dt*2.5);
-  if(keys.s)camera.position.addScaledVector(forward,-dt*2.5);
-  if(keys.a)camera.position.addScaledVector(right,-dt*2.5);
-  if(keys.d)camera.position.addScaledVector(right,dt*2.5);
-  camera.position.y=1.65;
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b1c);scene.fog=new THREE.FogExp2(0x080d22,.018);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9bdfff,0x17112e,1.65));let sun=new THREE.DirectionalLight(0xc8f5ff,2.4);sun.position.set(-7,15,8);sun.castShadow=true;scene.add(sun);
+for(const [c,pow,pos] of [[0x19cfff,34,[8,5,4]],[0xa13cff,38,[-7,5,-8]],[0xff42b9,20,[0,3,-14]]]){let l=new THREE.PointLight(c,pow,32);l.position.set(...pos);scene.add(l)}
+const M=(c,e=0,m=.3,r=.4)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:1.25,metalness:m,roughness:r});
+const floor=new THREE.Mesh(new THREE.CylinderGeometry(19,19,.5,96),M(0x111b38,0x08152e,.7));floor.position.y=-.3;floor.receiveShadow=true;scene.add(floor);
+scene.add(new THREE.GridHelper(38,38,0x1bcfff,0x263c70));
+for(let r=4;r<=16;r+=4){let ring=new THREE.Mesh(new THREE.TorusGeometry(r,.025,8,128),new THREE.MeshBasicMaterial({color:0x27dfff,transparent:true,opacity:.6}));ring.rotation.x=Math.PI/2;ring.position.y=0;scene.add(ring)}
+for(let i=0;i<28;i++){let a=i/28*Math.PI*2,x=Math.cos(a)*16,z=Math.sin(a)*16;let pillar=new THREE.Mesh(new THREE.CylinderGeometry(.2,.42,5+Math.random()*3,8),M(0x273761,0x172e72,.6));pillar.position.set(x,2.2,z);pillar.castShadow=true;scene.add(pillar);let orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,1),new THREE.MeshBasicMaterial({color:i%2?0x27dfff:0xa84dff}));orb.position.set(x,5,z);scene.add(orb)}
+let stars=new Float32Array(1800);for(let i=0;i<600;i++){stars[i*3]=(Math.random()-.5)*100;stars[i*3+1]=Math.random()*35+2;stars[i*3+2]=(Math.random()-.5)*100}let sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0x9cddff,size:.1,transparent:true,opacity:.8})));
+const playerRig=new THREE.Group();scene.add(playerRig);playerRig.position.set(0,0,8);camera.position.set(0,1.65,0);playerRig.add(camera);
+const state={yaw:0,pitch:0,energy:100,hp:100,stand:'volt',summoned:false,dash:0,wave:1,bossMode:false,attackCD:0,bossCD:2};
+const defs={volt:{name:'VOLT KNIGHT',color:0x31dfff,accent:0x4968ff,ability:'THUNDER RUSH',ult:'STORM BREAK',cost:18,ultCost:45,damage:24,ultDamage:65},astral:{name:'ASTRAL MONARCH',color:0xc26aff,accent:0x45dfff,ability:'STAR LANCE',ult:'NOVA FIELD',cost:22,ultCost:50,damage:30,ultDamage:58},titan:{name:'IRON TITAN',color:0xffb34d,accent:0xff5a7c,ability:'TITAN SLAM',ult:'AEGIS WAVE',cost:25,ultCost:55,damage:36,ultDamage:72}};
+let standGroup=new THREE.Group();playerRig.add(standGroup);standGroup.position.set(.65,-.22,-1.2);standGroup.visible=false;
+function buildStand(){standGroup.clear();let d=defs[state.stand],body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.78,6,12),M(d.accent,d.color,.6,.25));body.position.y=.22;standGroup.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.26,16,12),M(0xe2faff,d.color,.3,.2));head.position.y=.91;standGroup.add(head);for(let x of [-.1,.1]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffffff}));eye.position.set(x,.95,.23);standGroup.add(eye)}for(let x of [-.45,.45]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.56,4,8),M(d.color,d.accent,.5));arm.position.set(x,.2,0);arm.rotation.z=x*.65;standGroup.add(arm)}let aura=new THREE.Mesh(new THREE.SphereGeometry(.74,24,16),new THREE.MeshBasicMaterial({color:d.color,transparent:true,opacity:.14,side:THREE.DoubleSide}));aura.position.y=.3;standGroup.add(aura);for(let i=0;i<3;i++){let shard=new THREE.Mesh(new THREE.OctahedronGeometry(.12),new THREE.MeshBasicMaterial({color:d.color}));shard.position.set(Math.cos(i*2.1)*.6,.5+Math.sin(i*2.1)*.4,0);standGroup.add(shard)}}
+buildStand();
+function makeEnemy(boss=false){let g=new THREE.Group(),color=boss?0xff347e:0x9b45ff;let core=new THREE.Mesh(new THREE.IcosahedronGeometry(boss?1.25:.68,boss?2:1),M(boss?0x47162d:0x34234f,color,.7,.25));g.add(core);let eye=new THREE.Mesh(new THREE.SphereGeometry(boss?.28:.2,16,12),new THREE.MeshBasicMaterial({color:0xffd7fa}));eye.position.z=boss?1.13:.61;g.add(eye);for(let i=0;i<4;i++){let wing=new THREE.Mesh(new THREE.BoxGeometry(.14,boss?1.5:1,.2),M(boss?0xff568c:0x4862ad,color,.5));wing.rotation.z=i*Math.PI/2;wing.position.set(Math.cos(i*Math.PI/2)*(boss?1.35:.78),Math.sin(i*Math.PI/2)*(boss?1.35:.78),0);g.add(wing)}let halo=new THREE.Mesh(new THREE.TorusGeometry(boss?1.8:1,.035,8,48),new THREE.MeshBasicMaterial({color:boss?0xff72bf:0xc04cff}));halo.rotation.x=Math.PI/2;g.add(halo);scene.add(g);return {g,hp:boss?600:100,max:boss?600:100,boss,base:new THREE.Vector3(0,boss?2.3:1.5,-8),hit:0,alive:true};}
+let enemy=makeEnemy(false),particles=[];
+function burst(pos,color,count=30,power=3){for(let i=0;i<count;i++){let mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.04+Math.random()*.065,0),new THREE.MeshBasicMaterial({color,transparent:true}));mesh.position.copy(pos);scene.add(mesh);let v=new THREE.Vector3(Math.random()-.5,Math.random()-.05,Math.random()-.5).normalize().multiplyScalar(Math.random()*power+1);particles.push({mesh,v,life:.6+Math.random()*.5})}}
+function ring(pos,color){let m=new THREE.Mesh(new THREE.TorusGeometry(.4,.055,8,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));m.position.copy(pos);m.lookAt(camera.position);scene.add(m);particles.push({mesh:m,v:new THREE.Vector3(0,1,0),life:.6,ring:true})}
+function msg(t){$('message').textContent=t}function forward(){return new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw))}
+function setEnemyBoss(){scene.remove(enemy.g);enemy=makeEnemy(true);enemy.g.position.copy(enemy.base);state.bossMode=true;$('bossbox').style.display='block';$('bossname').textContent='RIFT WARDEN // BOSS';msg('THE RIFT WARDEN HAS ARRIVED!')}
+function spawnNext(){scene.remove(enemy.g);state.wave++;$('wave').textContent=state.wave;if(state.wave%3===0){setEnemyBoss()}else{enemy=makeEnemy(false);enemy.g.position.copy(enemy.base);state.bossMode=false;$('bossbox').style.display='none';msg('Wave '+state.wave+' — another rift sentinel approaches.')} }
+function hitEnemy(dmg,color){if(!enemy.alive)return;enemy.hp-=dmg;enemy.hit=.2;let p=enemy.g.position.clone();burst(p,color,enemy.boss?34:20,enemy.boss?4:2.5);ring(p,color);if(enemy.hp<=0){enemy.alive=false;msg(enemy.boss?'RIFT WARDEN DEFEATED!':'Sentinel cleared!');setTimeout(spawnNext,2200)}}
+function summon(){state.summoned=!state.summoned;standGroup.visible=state.summoned;if(state.summoned){let d=defs[state.stand];burst(playerRig.position.clone().add(new THREE.Vector3(0,1,-1)),d.color,42,3);msg(d.name+' AWAKENED!')}else msg('Stand dismissed.')}
+function basic(){if(state.attackCD>0)return;state.attackCD=.35;if(!state.summoned)summon();let d=defs[state.stand];let dist=enemy.g.position.distanceTo(playerRig.position);if(dist<5.8)hitEnemy(9,d.color);else msg('Too far away — close the distance.')}
+function ability(){let d=defs[state.stand];if(state.energy<d.cost){msg('Not enough energy.');return}state.energy-=d.cost;if(!state.summoned)summon();let pos=playerRig.position.clone().add(forward().multiplyScalar(state.stand==='astral'?4:2));pos.y=1.4;burst(pos,d.color,state.stand==='astral'?60:45,state.stand==='volt'?5:3.5);ring(pos,d.color);if(enemy.g.position.distanceTo(playerRig.position)<(state.stand==='astral'?12:8))hitEnemy(d.damage,d.color);msg(d.ability+'!')}
+function ultimate(){let d=defs[state.stand];if(state.energy<d.ultCost){msg('Ultimate needs '+d.ultCost+' energy.');return}state.energy-=d.ultCost;if(!state.summoned)summon();let pos=playerRig.position.clone().add(forward().multiplyScalar(3));pos.y=1.3;burst(pos,d.color,130,7);for(let r=1;r<4;r++)ring(pos,d.color);if(enemy.g.position.distanceTo(playerRig.position)<13)hitEnemy(d.ultDamage,d.color);msg(d.ult+' — ULTIMATE!')}
+function dash(){if(state.energy<15)return;state.energy-=15;state.dash=.22;burst(playerRig.position.clone().add(new THREE.Vector3(0,1,0)),defs[state.stand].color,24,3);msg('PHASE DASH!')}
+$('cards').addEventListener('click',e=>{let card=e.target.closest('.card');if(!card)return;document.querySelectorAll('.card').forEach(c=>c.classList.remove('selected'));card.classList.add('selected');state.stand=card.dataset.stand;buildStand()});
+$('start').onclick=()=>{$('overlay').classList.add('hidden');$('standname').textContent=defs[state.stand].name;msg('Stand selected. Press Q/X to summon, then fight!');if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){let b=document.createElement('button');b.textContent='ENTER VR';b.className='btn';b.style.cssText='position:fixed;z-index:4;right:14px;bottom:105px';b.onclick=async()=>{let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});await renderer.xr.setSession(s);b.remove()};document.body.appendChild(b)}}).catch(()=>{})};
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;if(['KeyQ','KeyX'].includes(e.code))summon();if(e.code==='KeyE')ability();if(e.code==='KeyR')ultimate();if(e.code.startsWith('Shift'))dash()});addEventListener('keyup',e=>keys[e.code]=false);
+let locked=false;renderer.domElement.addEventListener('click',()=>{if(!renderer.xr.isPresenting){if(!locked)renderer.domElement.requestPointerLock?.();else basic()}});document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);document.addEventListener('mousemove',e=>{if(locked){state.yaw-=e.movementX*.002;state.pitch=THREE.MathUtils.clamp(state.pitch-e.movementY*.002,-1.2,1.2);camera.rotation.x=state.pitch;playerRig.rotation.y=state.yaw}});
+renderer.domElement.addEventListener('mousedown',e=>{if(!renderer.xr.isPresenting&&e.button===0&&locked)basic()});
+for(let i=0;i<2;i++){let c=renderer.xr.getController(i);scene.add(c);c.addEventListener('selectstart',()=>ability());c.addEventListener('squeezestart',()=>i===0?dash():ultimate());c.addEventListener('connected',e=>c.userData.hand=e.data.handedness)}
+renderer.xr.addEventListener('sessionstart',()=>msg('VR ACTIVE — left stick move, right stick turn, trigger ability, grip ultimate.'));
+let last=performance.now();renderer.setAnimationLoop((now)=>{
+ let dt=Math.min(.04,(now-last)/1000);last=now;let session=renderer.xr.getSession();
+ if(session){for(let src of session.inputSources){let gp=src.gamepad;if(!gp)continue;let a=gp.axes,h=src.handedness;if(h==='left'&&a.length>=4){let f=forward(),right=new THREE.Vector3(-f.z,0,f.x);playerRig.position.addScaledVector(f,-(a[3]||0)*dt*4);playerRig.position.addScaledVector(right,(a[2]||0)*dt*4)}if(h==='right'&&a.length>=4){state.yaw-=(a[2]||0)*dt*2.1;playerRig.rotation.y=state.yaw}}}
+ else{let f=forward(),right=new THREE.Vector3(-f.z,0,f.x),s=4*dt;if(keys.KeyW)playerRig.position.addScaledVector(f,s);if(keys.KeyS)playerRig.position.addScaledVector(f,-s);if(keys.KeyA)playerRig.position.addScaledVector(right,-s);if(keys.KeyD)playerRig.position.addScaledVector(right,s);if(state.dash>0){playerRig.position.addScaledVector(f,dt*22);state.dash-=dt}}
+ playerRig.position.x=THREE.MathUtils.clamp(playerRig.position.x,-16,16);playerRig.position.z=THREE.MathUtils.clamp(playerRig.position.z,-16,16);standGroup.position.y=-.22+Math.sin(now*.003)*.07;standGroup.rotation.y=Math.sin(now*.002)*.13;
+ if(enemy.alive){enemy.g.position.y=enemy.base.y+Math.sin(now*.0018)*.22;enemy.g.rotation.y+=dt*(enemy.boss?.45:.7);if(enemy.hit>0){enemy.g.position.x=enemy.base.x+(Math.random()-.5)*.18;enemy.hit-=dt}else enemy.g.position.x=enemy.base.x;
+  if(enemy.boss){state.bossCD-=dt;if(state.bossCD<=0&&enemy.g.position.distanceTo(playerRig.position)<7){state.bossCD=3.4;let p=playerRig.position.clone();p.y=1;burst(p,0xff448f,28,2.2);state.hp=Math.max(0,state.hp-8);msg('RIFT PULSE! Keep moving to avoid the Warden.');if(state.hp<=0){state.hp=100;playerRig.position.set(0,0,8);msg('You recovered at the arena entrance.')}}}
  }
- if(summoned){
-  const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);
-  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
-  const side=new THREE.Vector3(1,0,0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
-  const target=headPos.clone().addScaledVector(fwd,0.65).addScaledVector(side,-.65);target.y-=.55;
-  stand.position.lerp(target,Math.min(1,dt*8));
-  stand.quaternion.slerp(camera.quaternion,Math.min(1,dt*5));
-  aura.rotation.z+=dt*1.5;
- }
- if(hp>0){enemy.position.x=Math.sin(clock.elapsedTime*.7)*.45;enemy.rotation.y=Math.sin(clock.elapsedTime*.5)*.15;}
- renderer.render(scene,camera);
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;p.mesh.position.addScaledVector(p.v,dt);p.v.y-=dt*1.5;if(p.ring){p.mesh.scale.multiplyScalar(1+dt*3.5);p.mesh.material.opacity=Math.max(0,p.life*1.5)}else p.mesh.scale.multiplyScalar(.985);if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();particles.splice(i,1)}}
+ state.energy=Math.min(100,state.energy+dt*5);state.attackCD=Math.max(0,state.attackCD-dt);$('energytext').textContent=Math.round(state.energy);$('energyfill').style.width=state.energy+'%';$('playerfill').style.width=state.hp+'%';if(state.bossMode)$('bossfill').style.width=(Math.max(0,enemy.hp)/enemy.max*100)+'%';renderer.render(scene,camera)
 });
-</script>
-</body>
-</html>
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
