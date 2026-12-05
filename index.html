@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stand Awakening — WebXR</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d1d;color:#fff;font-family:system-ui,Arial}
+#view{position:fixed;inset:0}
+#hud{position:fixed;top:12px;left:12px;z-index:3;padding:12px 14px;background:#101a35dd;border:1px solid #6ee7f9;border-radius:12px;max-width:min(90vw,390px);pointer-events:none}
+#hud strong{color:#67e8f9;letter-spacing:.08em}
+#status{font-size:13px;color:#cbd5e1;margin-top:5px}
+#start{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,440px);padding:22px;background:#101a35f5;border:1px solid #67e8f9;border-radius:18px;text-align:center;box-shadow:0 12px 50px #0009}
+#start h1{margin:0 0 8px;font-size:27px}
+#start p{color:#dbeafe;line-height:1.45}
+button{background:#67e8f9;color:#07111f;border:0;border-radius:12px;padding:14px 20px;font-size:16px;font-weight:800;cursor:pointer}
+#note{font-size:12px;color:#a5b4fc}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:3;background:#101a35dd;border-radius:12px;padding:10px 14px;font-size:14px;text-align:center;max-width:90vw}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud"><strong>STAND AWAKENING</strong><div>Opponent stamina: <span id="hp">100</span>% · Stand: <span id="stand">OFF</span></div><div id="status">Desktop preview mode. Enter VR to use your headset.</div></div>
+<div id="start">
+  <h1>⚡ STAND AWAKENING</h1>
+  <p>First-person anime-inspired arena combat for Meta Quest Browser.<br>Put on your headset, then enter immersive VR.</p>
+  <button id="enter">ENTER VR</button>
+  <p id="note">Requires a WebXR-compatible browser and an HTTPS-hosted copy of this page. If VR is unavailable, you can still explore in desktop mode.</p>
+</div>
+<div id="toast">Desktop: click and drag to look · WASD to move · E summon · Q special · click to strike</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const mount=document.getElementById('view');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080d1d);
+scene.fog=new THREE.Fog(0x080d1d,14,34);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,100);
+camera.position.set(0,1.65,4.5);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;
+renderer.shadowMap.enabled=true;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9dbdff,0x25123d,2));
+const key=new THREE.DirectionalLight(0xffffff,2.3);key.position.set(3,8,5);key.castShadow=true;scene.add(key);
+const cyan=new THREE.PointLight(0x22d3ee,35,14);cyan.position.set(0,3,-4);scene.add(cyan);
+const magenta=new THREE.PointLight(0xc026d3,25,12);magenta.position.set(-5,2,-3);scene.add(magenta);
+
+const floor=new THREE.Mesh(new THREE.CylinderGeometry(9,9,.25,64),new THREE.MeshStandardMaterial({color:0x202448,metalness:.35,roughness:.7}));
+floor.position.y=-.15;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(18,36,0x67e8f9,0x454477);grid.position.y=-.015;scene.add(grid);
+function pillar(x,z,color){const m=new THREE.Mesh(new THREE.CylinderGeometry(.28,.4,4,8),new THREE.MeshStandardMaterial({color,metalness:.5,roughness:.35,emissive:color,emissiveIntensity:.12}));m.position.set(x,2,z);m.castShadow=true;scene.add(m);}
+for(let i=0;i<8;i++){let a=i*Math.PI/4;pillar(Math.sin(a)*7,Math.cos(a)*7,i%2?0x7137a8:0x087e9c);}
+const ring=new THREE.Mesh(new THREE.TorusGeometry(3.7,.045,8,96),new THREE.MeshBasicMaterial({color:0x67e8f9}));ring.rotation.x=Math.PI/2;ring.position.y=.02;scene.add(ring);
+
+// Stylized opponent dummy
+const enemy=new THREE.Group();enemy.position.set(0,0,-3.1);scene.add(enemy);
+const bodyMat=new THREE.MeshStandardMaterial({color:0x9f1239,metalness:.35,roughness:.4,emissive:0x3b0719});
+const armorMat=new THREE.MeshStandardMaterial({color:0xfda4af,metalness:.5,roughness:.25});
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.85,5,12),bodyMat);torso.position.y=1.35;torso.castShadow=true;enemy.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),armorMat);head.position.y=2.18;enemy.add(head);
+for(const x of [-.58,.58]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.68,4,8),bodyMat);arm.position.set(x,1.45,0);arm.rotation.z=x*.65;enemy.add(arm);const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.7,4,8),bodyMat);leg.position.set(x*.55,.48,0);enemy.add(leg);}
+const eyeMat=new THREE.MeshBasicMaterial({color:0x67e8f9});
+for(const x of [-.11,.11]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),eyeMat);eye.position.set(x,2.2,.25);enemy.add(eye);}
+
+const stand=new THREE.Group();scene.add(stand);stand.visible=false;
+const standMat=new THREE.MeshStandardMaterial({color:0x22d3ee,metalness:.7,roughness:.22,emissive:0x0891b2,emissiveIntensity:.5});
+const standCore=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.72,5,12),standMat);standCore.position.y=0;stand.add(standCore);
+const standHead=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),new THREE.MeshStandardMaterial({color:0xc4f1ff,metalness:.5,emissive:0x0891b2,emissiveIntensity:.3}));standHead.position.y=.58;stand.add(standHead);
+for(const x of [-.36,.36]){const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.55,4,8),standMat);limb.position.set(x,.08,0);limb.rotation.z=x*.7;stand.add(limb);}
+const aura=new THREE.Mesh(new THREE.TorusGeometry(.65,.035,8,40),new THREE.MeshBasicMaterial({color:0x67e8f9}));aura.position.y=.1;stand.add(aura);
+
+let hp=100, summoned=false, lastHit=0, specialReady=true, desktopYaw=0,desktopPitch=0;
+const hpEl=document.getElementById('hp'),standEl=document.getElementById('stand'),statusEl=document.getElementById('status'),toast=document.getElementById('toast');
+function message(s){toast.textContent=s;toast.style.opacity='1';}
+function setSummoned(v){summoned=v;stand.visible=v;standEl.textContent=v?'ON':'OFF';}
+function damage(amount){if(performance.now()-lastHit<300)return;lastHit=performance.now();hp=Math.max(0,hp-amount);hpEl.textContent=hp;if(hp===0){message('Opponent defeated! Refresh to restart the arena.');}else{message(amount>20?'POWER STRIKE!':'Stand strike!');}}
+function strike(origin,dir,power=15){const target=new THREE.Vector3(0,1.4,-3.1);const to=target.clone().sub(origin);const along=to.dot(dir);const closest=origin.clone().add(dir.clone().multiplyScalar(Math.max(0,along)));if(along>0&&closest.distanceTo(target)<1.35)damage(power);}
+function special(){if(!summoned){message('Summon your Stand first!');return;}if(!specialReady)return;specialReady=false;damage(28);message('⚡ STAR BURST!');setTimeout(()=>specialReady=true,1800);}
+
+// WebXR controllers: grip summons; trigger punches; A/B-style buttons trigger burst.
+const controllers=[];
+for(let i=0;i<2;i++){const ctl=renderer.xr.getController(i);scene.add(ctl);controllers.push(ctl);ctl.addEventListener('selectstart',()=>{const p=new THREE.Vector3();const d=new THREE.Vector3(0,0,-1);ctl.getWorldPosition(p);d.applyQuaternion(ctl.getWorldQuaternion(new THREE.Quaternion()));strike(p,d,18);});ctl.addEventListener('squeezestart',()=>setSummoned(true));ctl.addEventListener('squeezeend',()=>setSummoned(false));}
+const handR=renderer.xr.getHand(0);const handL=renderer.xr.getHand(1);scene.add(handR,handL);
+
+document.getElementById('enter').addEventListener('click',async()=>{
+ try{
+  if(!navigator.xr){statusEl.textContent='WebXR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.';message('WebXR unavailable here.');return;}
+  const ok=await navigator.xr.isSessionSupported('immersive-vr');
+  if(!ok){statusEl.textContent='Immersive VR is not supported here. Use Meta Quest Browser and HTTPS hosting.';return;}
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  await renderer.xr.setSession(session);
+  document.getElementById('start').style.display='none';
+  statusEl.textContent='VR active · Hold either grip to summon · Trigger to strike · desktop Q special';
+  session.addEventListener('end',()=>{document.getElementById('start').style.display='block';});
+ }catch(e){statusEl.textContent='Could not start VR: '+e.message;console.warn(e);}
+});
+
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')setSummoned(!summoned);if(e.key.toLowerCase()==='q')special();if(e.code==='Space')strike(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),18);});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let dragging=false,px=0,py=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;if(!renderer.xr.isPresenting)strike(camera.position,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),18);});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(!dragging||renderer.xr.isPresenting)return;desktopYaw-=(e.clientX-px)*.004;desktopPitch=Math.max(-1.1,Math.min(1.1,desktopPitch-(e.clientY-py)*.003));px=e.clientX;py=e.clientY;camera.rotation.set(desktopPitch,desktopYaw,0,'YXZ');});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.05);
+ if(!renderer.xr.isPresenting){
+  const forward=new THREE.Vector3(Math.sin(desktopYaw),0,-Math.cos(desktopYaw));
+  const right=new THREE.Vector3(Math.cos(desktopYaw),0,Math.sin(desktopYaw));
+  if(keys.w)camera.position.addScaledVector(forward,dt*2.5);
+  if(keys.s)camera.position.addScaledVector(forward,-dt*2.5);
+  if(keys.a)camera.position.addScaledVector(right,-dt*2.5);
+  if(keys.d)camera.position.addScaledVector(right,dt*2.5);
+  camera.position.y=1.65;
+ }
+ if(summoned){
+  const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);
+  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+  const side=new THREE.Vector3(1,0,0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+  const target=headPos.clone().addScaledVector(fwd,0.65).addScaledVector(side,-.65);target.y-=.55;
+  stand.position.lerp(target,Math.min(1,dt*8));
+  stand.quaternion.slerp(camera.quaternion,Math.min(1,dt*5));
+  aura.rotation.z+=dt*1.5;
+ }
+ if(hp>0){enemy.position.x=Math.sin(clock.elapsedTime*.7)*.45;enemy.rotation.y=Math.sin(clock.elapsedTime*.5)*.15;}
+ renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>
