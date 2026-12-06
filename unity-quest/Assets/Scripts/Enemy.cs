@@ -13,17 +13,26 @@ public class Enemy : MonoBehaviour
     public float attackRange = 1.1f;
     public float attackDamage = 8f;
     public float attackCooldown = 1.2f;
+    public float knockbackScale = 1f;   // 1 = full knockback, 0 = immovable
 
     Renderer[] renderers;
     Color[] baseColors;
     float flash;
     float attackTimer;
     Transform target;
+    bool dead;
+
+    // knockback (m/s, decays over time) and hits queued during Time Stop
+    Vector3 knockVel;
+    float pendingDamage;
+    Vector3 pendingKnock;
 
     public static int AliveCount;
 
     void Awake() { AliveCount++; }
     void OnDestroy() { AliveCount--; }
+    void OnEnable() { TimeWarp.Resumed += ApplyPending; }
+    void OnDisable() { TimeWarp.Resumed -= ApplyPending; }
 
     void Start()
     {
@@ -50,7 +59,19 @@ public class Enemy : MonoBehaviour
             transform.rotation = Quaternion.RotateTowards(transform.rotation, want, turnSpeed * dt);
         }
 
-        if (dist > attackRange)
+        // knockback slides the enemy away and decays; a hard hit staggers them (no chasing)
+        if (knockVel.sqrMagnitude > 0.0001f)
+        {
+            transform.position += knockVel * dt;
+            knockVel = Vector3.Lerp(knockVel, Vector3.zero, 6f * dt);
+        }
+        bool staggered = knockVel.sqrMagnitude > 1f;
+
+        if (staggered)
+        {
+            // recovering from a hit
+        }
+        else if (dist > attackRange)
         {
             transform.position += transform.forward * speed * dt;
         }
@@ -73,9 +94,14 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    /// <summary>Returns true if the hit landed.</summary>
-    public bool Hit(float damage, Vector3 attackerPos)
+    /// <summary>
+    /// Returns true if the hit landed. knockback is a push speed in m/s away from the attacker.
+    /// During a full Time Stop the hit is queued and lands when time resumes.
+    /// </summary>
+    public bool Hit(float damage, Vector3 attackerPos, float knockback = 0f)
     {
+        if (dead) return false;
+
         if (isBoss)
         {
             Vector3 toAttacker = (attackerPos - transform.position).normalized;
@@ -87,14 +113,41 @@ public class Enemy : MonoBehaviour
             }
         }
 
-        health -= damage;
+        Vector3 away = transform.position - attackerPos;
+        away.y = 0f;
+        Vector3 push = away.sqrMagnitude > 0.0001f ? away.normalized * knockback * knockbackScale : Vector3.zero;
+
         flash = 1f;
+
+        if (TimeWarp.Frozen)
+        {
+            pendingDamage += damage;
+            pendingKnock += push;
+            return true;
+        }
+
+        knockVel += push;
+        health -= damage;
         if (health <= 0f) Die();
         return true;
     }
 
+    /// <summary>Time Stop ended: every queued hit lands at once.</summary>
+    void ApplyPending()
+    {
+        if (dead || (pendingDamage <= 0f && pendingKnock == Vector3.zero)) return;
+        health -= pendingDamage;
+        knockVel += pendingKnock;
+        pendingDamage = 0f;
+        pendingKnock = Vector3.zero;
+        flash = 1f;
+        if (health <= 0f) Die();
+    }
+
     void Die()
     {
+        if (dead) return;
+        dead = true;
         // little burst of cubes
         for (int i = 0; i < 8; i++)
         {
@@ -147,6 +200,7 @@ public class Enemy : MonoBehaviour
             e.attackDamage = 20f;
             e.attackRange = 2.2f;
             e.attackCooldown = 1.8f;
+            e.knockbackScale = 0.25f;   // the Warden is heavy
         }
         return e;
     }

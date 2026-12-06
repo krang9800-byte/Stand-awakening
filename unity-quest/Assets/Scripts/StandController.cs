@@ -9,6 +9,10 @@ using UnityEngine.XR;
 ///   Punch            : swing a controller. The Stand's fists extend past your hands.
 ///   Barrage          : swing fast and keep swinging - hits land rapid-fire.
 ///   Time Warp        : press X (left primary button) - enemies slow to a crawl for a few seconds.
+///   Time Stop        : press B (right secondary button) - enemies freeze completely; every hit
+///                      you land is stored and all of it lands the moment time resumes.
+///   Heavy punch      : the first punch of a sequence, thrown fast, hits harder and knocks back.
+///   Finisher         : end a long barrage and the Stand throws one big finishing punch.
 /// </summary>
 public class StandController : MonoBehaviour
 {
@@ -21,6 +25,7 @@ public class StandController : MonoBehaviour
     public float barrageDrainPerHit = 0.35f;
     public float energyRegenPerSecond = 8f;
     public float timeWarpCost = 30f;
+    public float timeStopCost = 50f;
 
     [Header("Combat")]
     public float punchSpeedThreshold = 1.6f;
@@ -28,10 +33,28 @@ public class StandController : MonoBehaviour
     public float hitRadius = 0.5f;
     public float baseDamage = 1.2f;
 
+    [Header("Heavy punch / knockback")]
+    public float heavyPunchSpeed = 3.5f;        // m/s needed for a heavy opening punch
+    public float heavyDamageMultiplier = 2f;
+    public float heavyKnockback = 6f;           // push speed in m/s
+    public float tickKnockback = 0.25f;         // each barrage hit nudges the enemy back a little
+
+    [Header("Barrage finisher")]
+    public float barrageEndDelay = 0.45f;       // stop landing hits this long and the barrage ends
+    public int finisherMinHits = 8;
+    public float finisherDamage = 12f;
+    public float finisherKnockback = 12f;
+
+    [Header("Time Stop")]
+    public float timeStopSeconds = 3f;
+    public float timeStopCooldownSeconds = 20f;
+
     public bool Summoned { get; private set; }
     public float Energy { get; private set; }
     public float TimeWarpRemaining { get; private set; }
     public float TimeWarpCooldown { get; private set; }
+    public float TimeStopRemaining { get; private set; }
+    public float TimeStopCooldown { get; private set; }
 
     Transform cam;
     GameObject standRoot;
@@ -43,6 +66,11 @@ public class StandController : MonoBehaviour
     Vector3 lastPosL, lastPosR;
     float comboCount, comboDecay;
     public int Combo => Mathf.RoundToInt(comboCount);
+
+    // barrage tracking (for the finisher and heavy opening punch)
+    int barrageHits;
+    float sinceLastHit = 10f;
+    Enemy lastTarget;
 
     void Start()
     {
@@ -62,10 +90,15 @@ public class StandController : MonoBehaviour
 
         summonCooldown -= Time.deltaTime;
         TimeWarpCooldown = Mathf.Max(0f, TimeWarpCooldown - Time.deltaTime);
+        TimeStopCooldown = Mathf.Max(0f, TimeStopCooldown - Time.deltaTime);
         comboDecay -= Time.deltaTime;
         if (comboDecay <= 0f) comboCount = 0f;
 
+        sinceLastHit += Time.deltaTime;
+        if (barrageHits > 0 && sinceLastHit > barrageEndDelay) EndBarrage();
+
         HandleSummonGesture();
+        HandleTimeStop();
         HandleTimeWarp();
 
         if (Summoned)
@@ -105,12 +138,44 @@ public class StandController : MonoBehaviour
         Haptic(rightDev, 0.8f, 0.2f);
     }
 
+    void HandleTimeStop()
+    {
+        if (TimeStopRemaining > 0f)
+        {
+            TimeStopRemaining -= Time.deltaTime;
+            if (TimeStopRemaining <= 0f)
+            {
+                TimeStopRemaining = 0f;
+                TimeWarp.Set(1f);              // queued hits land now
+                Haptic(leftDev, 1f, 0.3f);
+                Haptic(rightDev, 1f, 0.3f);
+            }
+            return;
+        }
+
+        if (TimeStopCooldown > 0f || Energy < timeStopCost) return;
+
+        rightDev.TryGetFeatureValue(CommonUsages.secondaryButton, out bool b);
+        if (b)
+        {
+            Energy -= timeStopCost;
+            TimeWarpRemaining = 0f;            // a Time Stop replaces any Time Warp in progress
+            TimeWarp.Set(0f);
+            TimeStopRemaining = timeStopSeconds;
+            TimeStopCooldown = timeStopCooldownSeconds;
+            Haptic(leftDev, 1f, 0.4f);
+            Haptic(rightDev, 1f, 0.4f);
+        }
+    }
+
     void HandleTimeWarp()
     {
+        if (TimeStopRemaining > 0f) return;    // full stop is already in effect
+
         if (TimeWarpRemaining > 0f)
         {
             TimeWarpRemaining -= Time.deltaTime;
-            if (TimeWarpRemaining <= 0f) TimeWarp.EnemyScale = 1f;
+            if (TimeWarpRemaining <= 0f) TimeWarp.Set(1f);
             return;
         }
 
@@ -120,7 +185,7 @@ public class StandController : MonoBehaviour
         if (x)
         {
             Energy -= timeWarpCost;
-            TimeWarp.EnemyScale = 0.05f;
+            TimeWarp.Set(0.05f);
             TimeWarpRemaining = 4f;
             TimeWarpCooldown = 12f;
             Haptic(leftDev, 1f, 0.4f);
@@ -169,14 +234,25 @@ public class StandController : MonoBehaviour
 
         Vector3 center = fist.position + vel.normalized * 0.25f;
         var hits = Physics.OverlapSphere(center, hitRadius, ~0, QueryTriggerInteraction.Collide);
+
+        // the first fast punch of a sequence is a heavy punch; later hits are barrage ticks
+        bool heavy = barrageHits == 0 && speed >= heavyPunchSpeed;
+
         bool landed = false;
+        Enemy hitThisTick = null;   // an enemy with several colliders is only hit once per tick
         foreach (var h in hits)
         {
             var enemy = h.GetComponentInParent<Enemy>();
-            if (enemy == null) continue;
+            if (enemy == null || enemy == hitThisTick) continue;
+
             float dmg = baseDamage + Mathf.Min(speed, 8f) * 0.35f;
-            if (enemy.Hit(dmg, cam.position))
+            if (heavy) dmg *= heavyDamageMultiplier;
+            float push = heavy ? heavyKnockback : tickKnockback;
+
+            if (enemy.Hit(dmg, cam.position, push))
             {
+                hitThisTick = enemy;
+                lastTarget = enemy;
                 landed = true;
                 Energy = Mathf.Max(0f, Energy - barrageDrainPerHit);
                 comboCount += 1f;
@@ -184,7 +260,32 @@ public class StandController : MonoBehaviour
                 SpawnImpact(center);
             }
         }
-        if (landed) Haptic(dev, Mathf.Clamp01(speed / 6f), 0.05f);
+
+        if (landed)
+        {
+            barrageHits++;
+            sinceLastHit = 0f;
+            Haptic(dev, heavy ? 1f : Mathf.Clamp01(speed / 6f), heavy ? 0.15f : 0.05f);
+        }
+    }
+
+    /// <summary>The barrage has stopped. If it was a long one, Vesper throws a big finishing punch.</summary>
+    void EndBarrage()
+    {
+        int hits = barrageHits;
+        barrageHits = 0;
+
+        if (hits >= finisherMinHits && lastTarget != null && Summoned)
+        {
+            Vector3 pos = lastTarget.transform.position + Vector3.up;
+            if (lastTarget.Hit(finisherDamage, cam.position, finisherKnockback))
+            {
+                SpawnImpact(pos);
+                Haptic(leftDev, 1f, 0.2f);
+                Haptic(rightDev, 1f, 0.2f);
+            }
+        }
+        lastTarget = null;
     }
 
     void SpawnImpact(Vector3 pos)
