@@ -44,6 +44,9 @@ public class GameHud : MonoBehaviour
         if (stand.TimeWarpRemaining > 0f) s += "\nTIME WARP";
         else if (stand.TimeWarpCooldown > 0f) s += $"\nTime Warp {Mathf.CeilToInt(stand.TimeWarpCooldown)}s";
         else s += "\nX: Time Warp";
+        if (stand.TimeStopRemaining > 0f) s += "\nTIME STOPPED";
+        else if (stand.TimeStopCooldown > 0f) s += $"\nTime Stop {Mathf.CeilToInt(stand.TimeStopCooldown)}s";
+        else s += "\nB: Time Stop";
         if (game != null && !string.IsNullOrEmpty(game.Banner)) s += $"\n\n{game.Banner}";
         if (p.Dead) s = "YOU FELL\nrestarting...";
         text.text = s;

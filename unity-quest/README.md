@@ -8,8 +8,11 @@ An original VR game: summon your Stand "Vesper", unleash rapid-fire punch barrag
 |---|---|
 | Summon / dismiss Vesper | Hold **both grips** and raise **both fists above your head** |
 | Punch | Swing a controller (Vesper's fists reach 45 cm past your hands) |
-| Barrage | Swing fast and keep swinging, hits land every 0.06 s |
+| Heavy punch | Throw the first punch of a sequence fast (3.5 m/s+): double damage and real knockback |
+| Barrage | Swing fast and keep swinging, hits land every 0.06 s and nudge the enemy back |
+| Finisher | End a long barrage (8+ hits) and Vesper throws one big finishing punch |
 | Time Warp | **X** button (left controller): enemies slow to 5% for 4 s, 12 s cooldown |
+| Time Stop | **B** button (right controller): enemies freeze completely for 3 s, 20 s cooldown. Every hit you land is stored and all of it lands the moment time resumes. Costs 50 energy |
 
 Vesper drains energy while active and when you land hits. Energy regenerates while Vesper is dismissed.
 
@@ -37,6 +40,8 @@ Vesper drains energy while active and when you land hits. Energy regenerates whi
 - **Stand fists do nothing or sit at the origin:** the console will say "Could not find controller transforms". Select the `GameBootstrap` object while playing, and assign `Left Hand` / `Right Hand` on the `StandController` to your rig's controller objects.
 - **Pink materials:** you are on the Built-in pipeline with URP shaders (or the reverse). Use the URP template, or convert via *Window > Rendering > Render Pipeline Converter*.
 - **Hits feel too easy or too hard:** tune `punchSpeedThreshold`, `hitInterval`, and `baseDamage` on `StandController`, and `health` values in `Enemy.cs`.
+- **Heavy punches or knockback feel off:** tune `heavyPunchSpeed`, `heavyKnockback`, `tickKnockback`, `finisherMinHits` and `finisherKnockback` on `StandController`. Set an enemy's `knockbackScale` to 0 to make it immovable.
+- **Time Stop button does nothing:** it needs 50 energy and the Stand does not have to be summoned, but energy drains while Vesper is out. Dismiss Vesper to recharge.
 
 ## Roadmap (suggested next steps)
 
